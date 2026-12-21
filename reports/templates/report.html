@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Backup Compliance Report — {{ report_type | capitalize }}</title>
+    <style>
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            font-size: 11pt;
+            color: #1a1a1a;
+            margin: 40px;
+            line-height: 1.5;
+        }
+        h1 {
+            font-size: 20pt;
+            color: #0d3b66;
+            border-bottom: 2px solid #0d3b66;
+            padding-bottom: 8px;
+        }
+        h2 {
+            font-size: 14pt;
+            color: #0d3b66;
+            margin-top: 30px;
+        }
+        .meta {
+            color: #666;
+            font-size: 9pt;
+            margin-bottom: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 10pt;
+        }
+        th {
+            background-color: #0d3b66;
+            color: white;
+            padding: 8px 12px;
+            text-align: left;
+        }
+        td {
+            padding: 6px 12px;
+            border-bottom: 1px solid #ddd;
+        }
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        .metric-box {
+            display: inline-block;
+            width: 30%;
+            text-align: center;
+            padding: 15px;
+            margin: 10px 1%;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+        }
+        .metric-value {
+            font-size: 28pt;
+            font-weight: bold;
+            color: #0d3b66;
+        }
+        .metric-label {
+            font-size: 9pt;
+            color: #666;
+            margin-top: 4px;
+        }
+        .status-success { color: #28a745; }
+        .status-warning { color: #ffc107; }
+        .status-failed { color: #dc3545; }
+        .footer {
+            margin-top: 40px;
+            padding-top: 10px;
+            border-top: 1px solid #ddd;
+            font-size: 8pt;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+
+<h1>Backup Compliance Report — {{ report_type | capitalize }}</h1>
+<p class="meta">
+    Period: {{ period_start }} to {{ period_end }}<br>
+    Generated: {{ generated_at }}
+</p>
+
+<h2>Summary</h2>
+<div>
+    <div class="metric-box">
+        <div class="metric-value">{{ success_rate }}%</div>
+        <div class="metric-label">Success Rate</div>
+    </div>
+    <div class="metric-box">
+        <div class="metric-value">{{ total_jobs }}</div>
+        <div class="metric-label">Total Backup Jobs</div>
+    </div>
+    <div class="metric-box">
+        <div class="metric-value">
+            {% if current_dd_usage and current_dd_usage[0] %}
+                {{ current_dd_usage[0].value[1] | round(1) }}%
+            {% else %}
+                N/A
+            {% endif %}
+        </div>
+        <div class="metric-label">Storage Usage (DD)</div>
+    </div>
+</div>
+
+<h2>Backup Job Results</h2>
+{% if job_summary %}
+<table>
+    <thead>
+        <tr>
+            <th>Job Name</th>
+            <th>Status</th>
+            <th>Count</th>
+            <th>Avg Duration (min)</th>
+            <th>Total Data (GB)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for job in job_summary %}
+        <tr>
+            <td>{{ job.job_name }}</td>
+            <td class="status-{{ job.status }}">{{ job.status | upper }}</td>
+            <td>{{ job.count }}</td>
+            <td>{{ (job.avg_duration / 60) | round(1) if job.avg_duration else 'N/A' }}</td>
+            <td>{{ (job.total_data / 1073741824) | round(2) if job.total_data else 'N/A' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No backup job data available for this period.</p>
+{% endif %}
+
+<h2>Storage Utilization</h2>
+{% if storage_trend %}
+<table>
+    <thead>
+        <tr>
+            <th>Source</th>
+            <th>Date</th>
+            <th>Used (TB)</th>
+            <th>Total (TB)</th>
+            <th>Dedup Ratio</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for snap in storage_trend[-10:] %}
+        <tr>
+            <td>{{ snap.source }}</td>
+            <td>{{ snap.recorded_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ (snap.used_bytes / 1099511627776) | round(2) if snap.used_bytes else 'N/A' }}</td>
+            <td>{{ (snap.total_bytes / 1099511627776) | round(2) if snap.total_bytes else 'N/A' }}</td>
+            <td>{{ snap.dedup_ratio | round(1) if snap.dedup_ratio else 'N/A' }}x</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No storage snapshot data available for this period.</p>
+{% endif %}
+
+<h2>Current Veeam Job Status</h2>
+{% if veeam_results %}
+<table>
+    <thead>
+        <tr>
+            <th>Job Name</th>
+            <th>Last Result</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for result in veeam_results %}
+        <tr>
+            <td>{{ result.metric.job_name | default('unknown') }}</td>
+            <td>
+                {% set val = result.value[1] | int %}
+                {% if val == 0 %}
+                    <span class="status-success">SUCCESS</span>
+                {% elif val == 1 %}
+                    <span class="status-warning">WARNING</span>
+                {% else %}
+                    <span class="status-failed">FAILED</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No Veeam job status data available.</p>
+{% endif %}
+
+<div class="footer">
+    Backup Monitoring Lab — Automated Compliance Report
+</div>
+
+</body>
+</html>

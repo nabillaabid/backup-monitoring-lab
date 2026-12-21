@@ -1,0 +1,112 @@
+# Backup Monitoring Lab — VPS 1: Monitoring Stack
+
+services:
+
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: prometheus
+    restart: unless-stopped
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}'
+      - '--web.enable-lifecycle'
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - monitoring
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres_audit
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-monitoring}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+      - POSTGRES_DB=${POSTGRES_DB:-backup_audit}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./reports/init_db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - monitoring
+
+  veeam-exporter:
+    build: ./exporters/veeam-exporter
+    container_name: veeam_exporter
+    restart: unless-stopped
+    ports:
+      - "${VEEAM_EXPORTER_PORT:-9560}:9560"
+    environment:
+      - VEEAM_API_URL=${VEEAM_API_URL}
+      - VEEAM_USERNAME=${VEEAM_USERNAME}
+      - VEEAM_PASSWORD=${VEEAM_PASSWORD}
+    networks:
+      - monitoring
+
+  dd-simulator:
+    build: ./exporters/datadomain-simulator
+    container_name: dd_simulator
+    restart: unless-stopped
+    ports:
+      - "${DD_SIMULATOR_PORT:-8443}:8443"
+      - "${DD_EXPORTER_PORT:-9561}:9561"
+    environment:
+      - DD_SIMULATED_CAPACITY_TB=${DD_SIMULATED_CAPACITY_TB:-50}
+      - DD_SIMULATED_USED_PCT=${DD_SIMULATED_USED_PCT:-62}
+    networks:
+      - monitoring
+
+  report-service:
+    build: ./reports
+    container_name: report_service
+    restart: unless-stopped
+    ports:
+      - "${REPORT_SERVICE_PORT:-5000}:5000"
+    environment:
+      - PROMETHEUS_URL=http://prometheus:9090
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=${POSTGRES_USER:-monitoring}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-changeme}
+      - POSTGRES_DB=${POSTGRES_DB:-backup_audit}
+    depends_on:
+      - prometheus
+      - postgres
+    volumes:
+      - report_output:/app/output
+    networks:
+      - monitoring
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  postgres_data:
+  report_output:
+
+networks:
+  monitoring:
+    driver: bridge

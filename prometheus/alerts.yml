@@ -1,0 +1,57 @@
+# =============================================================================
+# Alerting Rules — Backup Monitoring Lab
+# =============================================================================
+
+groups:
+  - name: backup_alerts
+    rules:
+
+      # --- Backup job failure ---
+      - alert: BackupJobFailed
+        expr: veeam_job_last_result != 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backup job {{ $labels.job_name }} failed"
+          description: "Veeam backup job {{ $labels.job_name }} has a non-zero result for more than 5 minutes."
+
+      # --- No backup run in 25 hours (RPO breach) ---
+      - alert: BackupRPOBreach
+        expr: (time() - veeam_job_last_run_timestamp) > 90000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RPO breach — {{ $labels.job_name }} not run in 25h"
+          description: "Backup job {{ $labels.job_name }} has not run in over 25 hours."
+
+      # --- Data Domain storage > 85% ---
+      - alert: DDStorageHigh
+        expr: datadomain_filesystem_used_percent > 85
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Data Domain storage above 85%"
+          description: "Data Domain filesystem usage is at {{ $value }}%."
+
+      # --- Data Domain replication lag > 1 hour ---
+      - alert: DDReplicationLag
+        expr: datadomain_replication_lag_seconds > 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Data Domain replication lag exceeds 1 hour"
+          description: "Replication lag is {{ $value }} seconds."
+
+      # --- Exporter down ---
+      - alert: ExporterDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Exporter {{ $labels.job }} is down"
+          description: "Prometheus cannot scrape {{ $labels.instance }}."

@@ -1,0 +1,40 @@
+# =============================================================================
+# Prometheus Configuration — Backup Monitoring Lab
+# =============================================================================
+
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  scrape_timeout: 10s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+
+  # --- Prometheus self-monitoring ---
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # --- Veeam Exporter ---
+  - job_name: 'veeam'
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['veeam-exporter:9560']
+    metrics_path: /metrics
+
+  # --- Data Domain Simulator Exporter ---
+  - job_name: 'datadomain'
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['dd-simulator:9561']
+    metrics_path: /metrics
+
+  # --- Node Exporter (optional, per VPS) ---
+  # - job_name: 'node'
+  #   static_configs:
+  #     - targets:
+  #       - '<vps1-ip>:9100'
+  #       - '<vps2-ip>:9100'
+  #       - '<vps3-ip>:9100'
