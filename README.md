@@ -14,30 +14,8 @@ The Data Domain component uses a simulator that responds like Dell's real REST A
 
 ## Architecture
 
-```
-┌──────────────────────────────────────────────────────┐
-│                    VPS 1 — Monitoring                 │
-│  ┌─────────┐  ┌──────────┐  ┌──────────┐            │
-│  │Prometheus│→ │ Grafana  │  │PostgreSQL│            │
-│  └────▲────┘  └──────────┘  └──────────┘            │
-│       │        ┌──────────────────┐                  │
-│       │        │ PDF Report Svc   │                  │
-│       │        └──────────────────┘                  │
-│       │                                              │
-│  ┌────┴──────────────┐  ┌────────────────────┐       │
-│  │ Veeam Exporter    │  │ DD Simulator Exp.  │       │
-│  └────▲──────────────┘  └────────▲───────────┘       │
-└───────┼──────────────────────────┼───────────────────┘
-        │                          │
-┌───────┼──────────┐  ┌───────────┼────────────────────┐
-│  VPS 2 — Workload │  │  VPS 3 — Backup Target        │
-│  ┌────────────┐   │  │  ┌──────────────────────┐     │
-│  │ PostgreSQL │   │  │  │ Veeam Agent (Repo)   │     │
-│  │ Tomcat App │   │  │  │ DD Simulator (API)   │     │
-│  │ Veeam Agent│   │  │  └──────────────────────┘     │
-│  └────────────┘   │  │                                │
-└───────────────────┘  └────────────────────────────────┘
-```
+![Architecture](docs/images/architecture.png)
+
 
 ## Infrastructure
 
